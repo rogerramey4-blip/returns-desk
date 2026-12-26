@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Returns Desk</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--wall:#d5e3dc;--counter:#153f3a;--deep:#0c2b28;--paper:#fff;--ink:#14211f;--dim:#4c615c;--tag:#ff5b2e;--ok:#0b7a55;--line:#b4c8bf;
+--sans:"Avenir Next","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.5 var(--sans)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--tag);outline-offset:3px}
+header{padding:30px 32px 22px;max-width:1360px;margin:auto;display:grid;grid-template-columns:auto 1fr;gap:8px 44px;align-items:end}
+h1{font-size:clamp(38px,5.4vw,74px);line-height:.92;letter-spacing:-.045em;font-weight:800;margin:0}
+header p{margin:0;max-width:56ch;font-size:18px}
+main{max-width:1360px;margin:auto;padding:0 32px 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:26px;align-items:start}
+.queue{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.who{display:flex;gap:12px;align-items:center;text-align:left;background:var(--counter);color:#fff;border:0;border-radius:10px;padding:12px 14px;min-height:78px}
+.who:hover:not(:disabled){background:var(--deep)}
+.who:disabled{opacity:.5;cursor:default}
+.who.in{opacity:1;box-shadow:inset 0 0 0 3px var(--tag)}
+.who b{display:block;font-size:19px;line-height:1.2}
+.who span{font-size:14px;color:#cfe3dc;line-height:1.3;display:block}
+.face{width:50px;height:50px;flex:none}
+.room{background:var(--paper);border-radius:10px;overflow:hidden;position:relative;min-height:500px;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:14px;background:var(--counter);color:#fff;padding:9px 16px;font-size:15px;min-height:44px}
+.bar #file{font-weight:700}.bar #clock{margin-left:auto;color:#cfe3dc;font-variant-numeric:tabular-nums}
+.grid{overflow:auto;flex:1;max-height:470px}
+table{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100%}
+td,th{border-right:1px solid #dfe8e4;border-bottom:1px solid #dfe8e4;padding:4px 9px;height:28px;white-space:nowrap}
+th{background:#eef4f1;color:var(--dim);font-weight:500;position:sticky;top:0;z-index:1}
+td.long{max-width:0;overflow:visible}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.b{font-weight:700}
+td.row{background:#eef4f1;color:var(--dim);text-align:center;width:36px}
+td.here{outline:3px solid var(--tag);outline-offset:-2px;background:#fff3ee}
+td.moved{background:#fff0b8}
+td.err{background:#ffd9cc;color:#8f2206;font-weight:700}
+.tabs{display:flex;gap:2px;background:#eef4f1;padding:0 10px;border-top:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:9px 16px;font-size:14px;min-height:40px}
+.tabs button[aria-selected=true]{background:#fff;font-weight:700}
+.said{display:flex;gap:14px;align-items:center;padding:14px 18px;border-top:1px solid var(--line);min-height:88px}
+.said p{margin:0;font-size:20px;line-height:1.3;max-width:46ch}
+.said small{display:block;color:var(--dim);font-size:14px;margin-top:3px}
+.shutter{position:absolute;inset:44px 0 0;background:repeating-linear-gradient(#b9cdc4 0 26px,#a7beb4 26px 29px);transform:translateY(-101%);transition:transform .5s cubic-bezier(.5,0,.2,1);display:grid;place-items:center;z-index:4;visibility:hidden}
+.shutter.down{transform:none;visibility:visible}
+.shutter p{background:var(--deep);color:#fff;padding:14px 22px;border-radius:6px;font-size:19px;max-width:34ch;text-align:center;margin:20px}
+.roll h2{font-size:21px;margin:0 0 10px;letter-spacing:-.02em}
+.empty{margin:0;color:var(--dim)}
+.slip{background:#fff;padding:16px 16px 18px;margin-bottom:14px;font:14px/1.45 var(--mono);clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),95% 100%,90% calc(100% - 7px),85% 100%,80% calc(100% - 7px),75% 100%,70% calc(100% - 7px),65% 100%,60% calc(100% - 7px),55% 100%,50% calc(100% - 7px),45% 100%,40% calc(100% - 7px),35% 100%,30% calc(100% - 7px),25% 100%,20% calc(100% - 7px),15% 100%,10% calc(100% - 7px),5% 100%,0 calc(100% - 7px))}
+.slip h3{font:700 17px/1.25 var(--sans);margin:0 0 8px}
+.slip p{margin:0 0 6px}
+.slip dl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0}
+.slip dt{overflow-wrap:anywhere}.slip dd{margin:0;text-align:right}
+.slip s{color:var(--dim)}
+.state{display:inline-block;font:700 14px/1.2 var(--sans);padding:6px 10px;border-radius:4px;background:#e6eeea;margin:4px 6px 0 0}
+.state.hot{background:var(--tag);color:#2a0b00}.state.ok{background:var(--ok);color:#fff}
+.end{background:var(--counter);color:#fff;border-radius:10px;padding:16px}
+.end p{margin:0}.end a{color:#fff;display:inline-block;margin-top:8px;font-weight:700}
+.under{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:40px;border-top:2px solid var(--counter);padding-top:24px;margin-top:8px}
+.under h2{font-size:24px;letter-spacing:-.02em;margin:0 0 8px}
+.under p{margin:0 0 12px;max-width:62ch}
+.past{list-style:none;margin:0;padding:0}
+.past button{width:100%;display:flex;gap:12px;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 4px;text-align:left}
+.past button:hover:not(:disabled){background:#c6d8cf}.past span:last-child{margin-left:auto}
+.under a{color:var(--deep);font-weight:700}
+#note{grid-column:1/-1;margin:0;color:#8f2206;font-weight:700}#note:empty{display:none}
+@media(max-width:940px){header{grid-template-columns:1fr;padding:22px 16px 16px}main{grid-template-columns:minmax(0,1fr);padding:0 16px 30px;gap:18px}.queue{grid-template-columns:1fr 1fr}.under{grid-template-columns:1fr;gap:24px}.said p{font-size:18px}}
+@media(max-width:440px){.who{flex-direction:column;align-items:flex-start;gap:6px}}
+@media(prefers-reduced-motion:reduce){.shutter{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>The Returns<br>Desk</h1>
+  <p>Send a difficult customer in to use this spreadsheet. If they break it, the desk proves it on a wiped computer, repairs a copy, and sends them back in.</p>
+</header>
+<main>
+  <div class="queue" id="queue"></div>
+  <p id="note" role="alert"></p>
+  <section class="room" aria-label="Fitting room">
+    <div class="bar"><span id="file">Craft Fair Profit Tracker</span><button id="sound" hidden aria-pressed="false">Turn voices on</button><span id="clock"></span></div>
+    <div class="grid" id="grid" tabindex="0" aria-label="Spreadsheet"></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="said" aria-live="polite"><div id="face"></div><p id="said">Pick someone from the queue.</p></div>
+    <div class="shutter" id="shutter"><p id="wipe"></p></div>
+  </section>
+  <aside class="roll" aria-label="Return slips"><h2>Return slips</h2><div id="roll"><p class="empty">None yet. A slip prints only when a fixed rule catches a real fault, not because a customer complained.</p></div></aside>
+  <section class="under">
+    <div><h2>Earlier visits</h2><ul class="past" id="past"></ul></div>
+    <div><h2>How it works</h2>
+      <p id="where"></p>
+      <p>This demo product has four faults planted in it, all ordinary ones. <a href="/sample.xlsx">Download the original</a> and try the steps on any slip yourself.</p>
+      <p id="mind"></p></div>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// four faces from the same few shapes
+const FACES={pearl:'<circle cx="25" cy="13" r="9" fill="#dfe6ea"/><circle cx="25" cy="29" r="16" fill="#f0c3a2"/><path d="M9 25a16 14 0 0 1 32 0q-16-9-32 0" fill="#dfe6ea"/><g fill="none" stroke="#14211f" stroke-width="2"><circle cx="19" cy="30" r="4.6"/><circle cx="31" cy="30" r="4.6"/></g><path d="M20 39q5 4 10 0" stroke="#14211f" stroke-width="2" fill="none"/>',
+gus:'<circle cx="25" cy="28" r="17" fill="#d99b74"/><path d="M7 22q18-22 36 0z" fill="#ff5b2e"/><path d="M5 22h40v4H5z" fill="#c23d16"/><path d="M14 36q11-8 22 0-11 6-22 0" fill="#6b5a4d"/><path d="M16 28h6M28 28h6" stroke="#14211f" stroke-width="2.6"/>',
+dex:'<circle cx="25" cy="28" r="17" fill="#8a5a3c"/><path d="M8 24Q10 6 27 8t15 16q-8-7-17-6T8 24" fill="#1c1512"/><circle cx="19" cy="29" r="2.4" fill="#fff"/><circle cx="32" cy="29" r="2.4" fill="#fff"/><path d="M21 38h9" stroke="#fff" stroke-width="2"/><path d="M42 30v8" stroke="#ffd84a" stroke-width="4"/>',
+ines:'<path d="M7 46V24a18 18 0 0 1 36 0v22z" fill="#3a2350"/><circle cx="25" cy="28" r="14" fill="#e3ab86"/><path d="M11 24q14 1 20-9 3 8 8 9-4-14-14-14T11 24" fill="#3a2350"/><path d="M17 28h5M29 28h5" stroke="#14211f" stroke-width="2.4"/><path d="M21 36h8" stroke="#14211f" stroke-width="2"/>'};
+const face=w=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 50 50");s.setAttribute("class","face");s.setAttribute("aria-hidden","true");s.innerHTML=FACES[w]||"";return s};
+let desk,view,tab=0,here=null,playing=0,voices=false;
+const col=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+i%26);
+function draw(){
+  if(!view)return;const s=view.sheets[tab],t=el("table"),h=el("tr");h.append(el("th","",""));
+  for(let c=0;c<s.cols;c++)h.append(el("th","",col(c)));t.append(h);
+  for(let r=1;r<=s.rows;r++){const tr=el("tr");tr.append(el("td","row",r));
+    for(let c=0;c<s.cols;c++){const k=col(c)+r,v=s.cells[k],td=el("td","",v?v.shown:"");
+      if(v){if(v.kind!="text")td.classList.add("n");if(v.bold)td.classList.add("b");if(v.kind=="text"&&!s.cells[col(c+1)+r])td.classList.add("long");if(v.kind=="text"&&s.cells[col(c)+(r+1)]?.kind.match(/number|formula/))td.style.textAlign="right";if(v.moved)td.classList.add("moved");if(v.err)td.classList.add("err")}
+      if(here==s.name+"!"+k)td.classList.add("here");tr.append(td)}
+    t.append(tr)}
+  $("grid").replaceChildren(t);
+  $("tabs").replaceChildren(...view.sheets.map((x,i)=>{const b=el("button","",x.name);b.setAttribute("role","tab");b.setAttribute("aria-selected",i==tab);
+    const bad=Object.values(x.cells).filter(c=>c.err).length;if(bad)b.textContent+=` (${bad} broken)`;b.onclick=()=>{tab=i;draw()};return b}));
+  const cur=$("grid").querySelector(".here");if(cur)cur.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+}
+const nameOf=w=>desk.customers.find(c=>c.id==w)?.name||w;
+const at=ref=>{const i=ref.lastIndexOf("!"),s=view.sheets.findIndex(x=>x.name==ref.slice(0,i));return[s,ref.slice(i+1)]};
+function say(w,text,small){$("face").replaceChildren(face(w));$("said").replaceChildren(text||"…");if(small)$("said").append(el("small","",small))}
+function shut(text){$("wipe").textContent=text;$("shutter").classList.add("down")}
+function slip(id,d){
+  const s=el("article","slip");s.id="slip"+id;s.append(el("h3","",d.title),el("p","",`${d.cell}${d.label?", "+d.label:""}`),el("p","",d.typed?`Typed: ${d.typed}`:"Emptied the cell"));
+  if(d.evidence.length){const l=el("dl");d.evidence.slice(0,4).forEach(e=>{const dd=el("dd");dd.append(el("s","",e.before)," ",el("b","",e.after));l.append(el("dt","",e.label||e.cell),dd)});s.append(l)}
+  else if(d.kind=="uncounted_row")s.append(el("p","","No total anywhere changed."));
+  const st=el("span","state hot","Checking");st.dataset.s=1;s.append(st);return s}
+const state=(id,t,c)=>{const e=$("slip"+id)?.querySelector("[data-s]");if(e){e.textContent=t;e.className="state "+c}};
+async function speak(id,i){
+  if(!voices)return;const a=new Audio(`/api/visits/${id}/voice/${i}`);
+  await new Promise(r=>{a.onended=a.onerror=r;a.play().catch(r);setTimeout(r,9000)})}
+async function show(e,rec,i){
+  $("clock").textContent=e.t.toFixed(1)+"s on the clock";
+  if(e.type=="reset"){shut(e.why+` Reset took ${e.seconds}s.`);await wait(1700)}
+  else if(e.type=="gossip"){say(rec.who,"Heard in the queue: "+e.lines[0]);await wait(1800)}
+  else if(e.type=="enter"){view=structuredClone(e.view);tab=0;here=null;$("shutter").classList.remove("down");draw();say(e.who,`${e.name} sits down.`,e.mind=="model"?"Played live by a language model":"Playing from a fixed script");await wait(1300)}
+  else if(e.type=="act"){
+    const[s,k]=at(e.cell);view.sheets.forEach(x=>Object.values(x.cells).forEach(c=>c.moved=false));
+    if(s>=0){tab=s;here=e.cell}draw();say(rec.who,e.say,e.typed?`Types “${e.typed}” in ${e.cell}`:`Empties ${e.cell}`);
+    await Promise.all([wait(1500),speak(rec.id,i)]);
+    if(e.refused){say(rec.who,e.say,"The spreadsheet refused it: "+e.refused);await wait(1300);return}
+    if(s>=0)view.sheets[s].cells[k]={kind:/\d$/.test(e.shown)?"number":"text",...view.sheets[s].cells[k],shown:e.shown};
+    e.changes.forEach(c=>{const[a,b]=at(c.cell);if(a>=0&&view.sheets[a].cells[b])Object.assign(view.sheets[a].cells[b],{shown:c.after,moved:true,err:c.error_after})});
+    draw();await wait(1400);
+    const far=e.changes.find(c=>at(c.cell)[0]!=s);if(far){tab=at(far.cell)[0];draw();await wait(1900)}}
+  else if(e.type=="say"){say(rec.who,e.text);await Promise.all([wait(1500),speak(rec.id,i)])}
+  else if(e.type=="slip"){$("roll").querySelector(".empty")?.remove();$("roll").prepend(slip(e.id,e.defect));await wait(1100)}
+  else if(e.type=="proof"){if(e.ok&&e.defect){const n=slip(e.id,e.defect);$("slip"+e.id).replaceWith(n)}
+    state(e.id,e.ok?`Happened again on a clean computer, in ${e.steps.length} step${e.steps.length>1?"s":""}`:"Did not happen twice. Dropped.",e.ok?"hot":"");await wait(1000)}
+  else if(e.type=="reopen"){view=structuredClone(e.view);tab=0;here=null;$("shutter").classList.remove("down");$("file").textContent="Craft Fair Profit Tracker, repaired copy";draw();say(rec.who,`${nameOf(rec.who)} gets the repaired copy and tries the same thing again.`);await wait(1700)}
+  else if(e.type=="repair"){
+    if(e.retry){const q=e.retry,[s,k]=at(q.cell);tab=s;here=q.cell;draw();
+      say(rec.who,q.refused?`“${q.refused}”`:"This time it copes.",(q.typed?`Types “${q.typed}” in ${q.cell}`:`Empties ${q.cell}`)+(q.refused?". The spreadsheet stops it.":". No errors."));
+      if(!q.refused){view.sheets[s].cells[k]={kind:"number",...view.sheets[s].cells[k],shown:q.shown};q.changes.forEach(c=>{const[a,b]=at(c.cell);if(a>=0)view.sheets[a].cells[b]={kind:"formula",...view.sheets[a].cells[b],shown:c.after,moved:true,err:c.error_after}});draw();await wait(900);const far=q.changes.find(c=>at(c.cell)[0]!=s);if(far){tab=at(far.cell)[0];draw()}}
+      await wait(1700)}const s=$("slip"+e.id);s.insertBefore(el("p","",(e.ok?"Repair: ":"")+e.note),s.querySelector("[data-s]"));state(e.id,e.ok?"Repaired, and it holds":"Needs a person",e.ok?"ok":"hot");await wait(1000)}
+  else if(e.type=="verdict"||e.type=="trouble"){$("shutter").classList.remove("down");const b=el("div","end");b.append(el("p","",e.text));b.id="end";$("roll").querySelector(".empty")?.remove();$("roll").prepend(b)}
+  else if(e.type=="file"){const a=el("a","","Download the repaired copy");a.href=e.href;$("end")?.append(a)}
+}
+async function watch(id){
+  const me=++playing;$("note").textContent="";$("roll").replaceChildren();$("file").textContent="Craft Fair Profit Tracker";let i=0,rec;
+  shut("Getting the fitting room ready.");
+  for(;;){
+    const r=await fetch("/api/visits/"+id);if(!r.ok)break;rec=await r.json();mark(rec.who);
+    while(i<rec.events.length){if(me!=playing)return;await show(rec.events[i],rec,i);i++}
+    if(rec.done&&i>=rec.events.length)break;await wait(400)}
+  if(me!=playing)return;$("shutter").classList.remove("down");mark(null);load()}
+function mark(w){document.querySelectorAll(".who").forEach(b=>{b.disabled=!!w;b.classList.toggle("in",b.dataset.w==w)});document.querySelectorAll(".past button").forEach(b=>b.disabled=!!w)}
+async function send(w){
+  mark(w);const r=await fetch("/api/send/"+w,{method:"POST"}),d=await r.json();
+  if(r.ok)return watch(d.id);if(d.live)await watch(d.live);else mark(null);$("note").textContent=d.error}
+async function load(first){
+  desk=await(await fetch("/api/desk")).json();
+  if(first)$("queue").replaceChildren(...desk.customers.map(c=>{const b=el("button","who");b.dataset.w=c.id;const t=el("div");t.append(el("b","",`Send in ${c.name}`),el("span","",c.tag));b.append(face(c.id),t);b.onclick=()=>send(c.id);return b}));
+  $("past").replaceChildren(...desk.past.map(p=>{const l=el("li"),b=el("button");b.append(el("b","",nameOf(p.who)),el("span","",new Date(p.started*1000).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})),el("span","",p.slips?`${p.slips} proven`:"nothing to return"));b.onclick=()=>watch(p.id);l.append(b);return l}));
+  if(!desk.past.length)$("past").append(el("li","empty","Nobody has been in yet."));
+  $("mind").textContent=desk.model?`Customers are played by ${desk.model} until the day's allowance runs out, then by a fixed script. Either way, only fixed rules decide what counts as a fault.`:"No language model is connected right now, so customers follow a fixed script. Only fixed rules decide what counts as a fault.";
+  $("where").textContent=desk.on_fly?"The spreadsheet runs in real LibreOffice on its own Fly Sprite. That Sprite has no keys and no internet, and it returns to a clean checkpoint before each customer and again before each fault is checked.":"Development copy: LibreOffice is running on this computer and restarts with an empty profile between customers. On Fly, it runs on its own Sprite and is restored from a checkpoint.";
+  if(first&&desk.view&&!view){view=desk.view;draw()}
+  $("sound").hidden=!desk.voice;if(first&&desk.live)watch(desk.live)}
+$("sound").onclick=()=>{voices=!voices;$("sound").textContent=voices?"Turn voices off":"Turn voices on";$("sound").setAttribute("aria-pressed",voices)};
+load(true);
+</script>
+</body>
+</html>
