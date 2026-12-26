@@ -12,8 +12,11 @@ TITLES = {
 }
 
 
+WORDS = r"\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|dozen|hundred)\b"
+
+
 def has_number(text):
-    return bool(re.search(r"\d", text))
+    return bool(re.search(r"\d|" + WORDS, text, re.I))
 
 
 def judge(fact):

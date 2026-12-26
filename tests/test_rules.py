@@ -29,6 +29,8 @@ class Judge(unittest.TestCase):
         self.assertEqual(self.kind(changes=[BAD]), "error_spread")
         self.assertEqual(self.kind(was_formula=True), "formula_lost")
         self.assertEqual(self.kind(became="text", typed="about 12"), "ignored_text")
+        self.assertEqual(self.kind(became="text", typed="a dozen"), "ignored_text")
+        self.assertIsNone(self.kind(became="text", typed="none left"))
         self.assertEqual(self.kind(dependents=[]), "uncounted_row")
         self.assertEqual(self.kind(became="text", typed="12ish", dependents_in_error=True), "error_spread")
 

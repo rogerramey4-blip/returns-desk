@@ -13,7 +13,7 @@ When a customer breaks something, the desk:
 
 Built for Fly.io Hack-mas 2026.
 
-**Status, December 26, 2026:** both Sprites are running, and all four scripted customers have completed visits on them, with a reset taking about 4 seconds. The model, Box, Pinecone and Deepgram code is written but has not yet been used against the live services.
+**Status, December 26, 2026:** both Sprites are running. `gemma4:31b` plays all four customers through the Ollama connector, at about 9,000 tokens a visit. A reset takes about 4 seconds. The Box, Pinecone and Deepgram code is written but has not yet been used against the live services.
 
 ## Why it needs Sprites
 
@@ -43,7 +43,7 @@ A language model plays the customer. It can say a sentence and touch one cell, a
 - a new row was left out of the totals
 - typing destroyed a formula
 
-With no model connected, or once the daily allowance is used, customers follow a short script. The page says which one you are watching.
+With no model connected, if the model fails at the start, or once the daily allowance is used, customers follow a short script. The page says which one you are watching.
 
 ## Try it on your own computer
 

@@ -102,7 +102,10 @@ class Desk:
                     print("memory:", e, file=sys.stderr)
                 if gossip:
                     emit("gossip", lines=gossip)
+        before = model.tokens if model else 0
         result = visit(self.room, data, who, emit, model, gossip)
+        if model:
+            emit("tokens", used=model.tokens - before)
         if result["fixed_file"]:
             (self.visits / f"{vid}.xlsx").write_bytes(result["fixed_file"])
             emit("file", href=f"/api/visits/{vid}/fixed.xlsx")

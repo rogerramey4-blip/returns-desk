@@ -69,6 +69,16 @@ class Visits(unittest.TestCase):
             r = self.go(who, data)
             self.assertEqual([p["defect"]["title"] + " " + p["defect"]["cell"] for p in r["defects"]], [], who)
 
+    def test_a_broken_model_falls_back_to_the_script(self):
+        class Broke:
+            def play(self, *a):
+                raise OSError("402")
+                yield
+        ev = []
+        r = visit(self.room, DATA, "dex", lambda t, **k: ev.append({"type": t, **k}), Broke())
+        self.assertEqual(next(e["mind"] for e in ev if e["type"] == "enter"), "script")
+        self.assertEqual(len(r["defects"]), 1)
+
     def test_wiping_replaces_the_whole_computer(self):
         self.room.open(DATA)
         old = self.room.boot()

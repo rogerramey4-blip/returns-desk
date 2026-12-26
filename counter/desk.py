@@ -1,4 +1,6 @@
 """One visit, start to finish: try it, prove it, repair it, prove the repair."""
+import sys
+
 from . import brain
 from .customers import CUSTOMERS
 from .judge import judge, regressions, same
@@ -27,6 +29,17 @@ def visit(room, data, who, emit, model=None, gossip=()):
     customer = CUSTOMERS[who]
     emit("reset", why="A clean computer for the next customer.", seconds=room.reset())
     view = room.open(data)
+    game = move = None
+    if model:
+        # Ask for the first move before saying who is playing, so the page never claims a model that failed.
+        try:
+            game = model.play(customer, view, gossip, TURNS)
+            move = next(game)
+        except StopIteration:
+            game = model = None
+        except Exception as e:
+            print("model:", e, file=sys.stderr)
+            game = model = None
     emit("enter", who=who, name=customer["name"], tag=customer["tag"], view=view,
          mind="model" if model else "script")
     moves, slips = [], []
@@ -52,13 +65,15 @@ def visit(room, data, who, emit, model=None, gossip=()):
         return brain.aftermath(fact)
 
     if model:
-        game = model.play(customer, view, gossip, TURNS)
-        try:
-            move = next(game)
-            while True:
-                move = game.send(one(move))
-        except StopIteration:
-            pass
+        while True:
+            seen = one(move)  # trouble in the fitting room is not the model's fault, so it is not caught here
+            try:
+                move = game.send(seen)
+            except StopIteration:
+                break
+            except Exception as e:  # the model went away: judge what the customer managed to do
+                print("model:", e, file=sys.stderr)
+                break
     else:
         for move in customer["script"](view):
             one(move)
