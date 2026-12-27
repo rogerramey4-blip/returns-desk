@@ -59,7 +59,7 @@ td.err{background:#ffd9cc;color:#8f2206;font-weight:700}
 .state{display:inline-block;font:700 14px/1.2 var(--sans);padding:6px 10px;border-radius:4px;background:#e6eeea;margin:4px 6px 0 0}
 .state.hot{background:var(--tag);color:#2a0b00}.state.ok{background:var(--ok);color:#fff}
 .end{background:var(--counter);color:#fff;border-radius:10px;padding:16px}
-.end p{margin:0}.end a{color:#fff;display:inline-block;margin-top:8px;font-weight:700}
+.end p{margin:0}.end .filed{margin-top:8px;color:#cfe3dc}.end a{color:#fff;display:inline-block;margin-top:8px;font-weight:700}
 .under{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:40px;border-top:2px solid var(--counter);padding-top:24px;margin-top:8px}
 .under h2{font-size:24px;letter-spacing:-.02em;margin:0 0 8px}
 .under p{margin:0 0 12px;max-width:62ch}
@@ -94,7 +94,8 @@ td.err{background:#ffd9cc;color:#8f2206;font-weight:700}
     <div><h2>How it works</h2>
       <p id="where"></p>
       <p>This demo product has four faults planted in it, all ordinary ones. <a href="/sample.xlsx">Download the original</a> and try the steps on any slip yourself.</p>
-      <p id="mind"></p></div>
+      <p id="mind"></p>
+      <p id="box" hidden>The owner works from Box. A workbook dropped in the Inbox folder meets all four customers overnight, and the slips and a repaired copy come back in Results. Proven faults from this page are filed there too.</p></div>
   </section>
 </main>
 <script>
@@ -160,6 +161,7 @@ async function show(e,rec,i){
       await wait(1700)}const s=$("slip"+e.id);s.insertBefore(el("p","",(e.ok?"Repair: ":"")+e.note),s.querySelector("[data-s]"));state(e.id,e.ok?"Repaired, and it holds":"Needs a person",e.ok?"ok":"hot");await wait(1000)}
   else if(e.type=="verdict"||e.type=="trouble"){$("shutter").classList.remove("down");const b=el("div","end");b.append(el("p","",e.text));b.id="end";$("roll").querySelector(".empty")?.remove();$("roll").prepend(b)}
   else if(e.type=="file"){const a=el("a","","Download the repaired copy");a.href=e.href;$("end")?.append(a)}
+  else if(e.type=="box")$("end")?.append(el("p","filed",`${e.fixed?"Slip and repaired copy":"Slip"} filed in the owner's Box, in ${e.folder}.`))
 }
 async function watch(id){
   const me=++playing;$("note").textContent="";$("roll").replaceChildren();$("file").textContent="Craft Fair Profit Tracker";let i=0,misses=0,rec;
@@ -187,7 +189,7 @@ async function load(first){
   $("mind").textContent=desk.model?`Customers are played by ${desk.model} until the day's allowance runs out, then by a fixed script. Either way, only fixed rules decide what counts as a fault.`:"No language model is connected right now, so customers follow a fixed script. Only fixed rules decide what counts as a fault.";
   $("where").textContent=desk.on_fly?"The spreadsheet runs in real LibreOffice on its own Fly Sprite. That Sprite has no keys and no internet, and it returns to a clean checkpoint before each customer and again before its faults are checked.":"Development copy: LibreOffice is running on this computer and restarts with an empty profile between customers. On Fly, it runs on its own Sprite and is restored from a checkpoint.";
   if(first&&desk.view&&!view){view=desk.view;draw()}
-  $("sound").hidden=!desk.voice;if(first&&desk.live)watch(desk.live)}
+  $("box").hidden=!desk.box;$("sound").hidden=!desk.voice;if(first&&desk.live)watch(desk.live)}
 $("sound").onclick=()=>{voices=!voices;$("sound").textContent=voices?"Turn voices off":"Turn voices on";$("sound").setAttribute("aria-pressed",voices)};
 load(true).catch(fail);
 </script>

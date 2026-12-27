@@ -13,7 +13,7 @@ When a customer breaks something, the desk:
 
 **[Send a customer in](https://returns-counter-cam5c.sprites.app)** (no sign-in needed). Built for Fly.io Hack-mas 2026.
 
-**Status, December 26, 2026:** both Sprites are running and the desk is open to the public. `gemma4:31b` plays all four customers through the Ollama connector, at about 9,000 tokens a visit. A reset takes about 4 seconds. The Box, Pinecone and Deepgram code is written but has not yet been used against the live services.
+**Status, December 26, 2026:** both Sprites are running and the desk is open to the public. `gemma4:31b` plays all four customers through the Ollama connector, at about 9,000 tokens a visit. A reset takes about 4 seconds. Box is connected: it supplies the owner's workbooks and receives every slip and repaired copy. The Pinecone and Deepgram code is written but has not yet been used against the live services.
 
 ## Why it needs Sprites
 
@@ -33,6 +33,17 @@ When a customer breaks something, the desk:
 ```
 
 Learned while building: a token with only the `restore` action gets a plain `403 Forbidden` from the restore endpoint. A restore also replaces services and automations, so the token needs `restore`, `services` and `automations`.
+
+## The owner works from Box
+
+```
+Returns Desk/
+  Inbox/    drop a workbook here; all four customers visit overnight
+  Results/  the return slips and a repaired copy come back here
+  Visits/   slips and repaired copies from the public page
+```
+
+Your original stays in the Inbox untouched. The Box connector cannot delete, so the desk can't lose a file. Private workbooks never appear on the public page.
 
 ## The model does not decide what is broken
 

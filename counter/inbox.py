@@ -46,8 +46,7 @@ def main():
                 f.with_name(f.stem + " - repaired.xlsx").write_bytes(fixed)
             return
         box = Box(base)
-        top = box.folder("0", "Returns Desk")
-        inbox, out = box.folder(top, "Inbox"), box.folder(top, "Results")
+        inbox, out = box.path("Returns Desk", "Inbox"), box.path("Returns Desk", "Results")
         seen_file = DATA / "seen.json"
         seen = json.loads(seen_file.read_text()) if seen_file.exists() else []
         for e in box.items(inbox):

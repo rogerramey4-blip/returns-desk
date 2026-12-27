@@ -18,7 +18,7 @@ from pathlib import Path
 from . import services
 from .brain import Brain
 from .customers import CUSTOMERS
-from .desk import visit
+from .desk import slip_text, visit
 from .room import DevRoom, SpriteRoom
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,8 +61,8 @@ class RoomLock:
 
 
 class Desk:
-    def __init__(self, room, model=None, memory=None, voice=None):
-        self.room, self.model, self.memory, self.voice = room, model, memory, voice
+    def __init__(self, room, model=None, memory=None, voice=None, box=None):
+        self.room, self.model, self.memory, self.voice, self.box = room, model, memory, voice, box
         self.lock, self.live, self.seen = threading.Lock(), {}, {}
         self.room_lock = RoomLock(DATA / "room.lock")
         self.visits = DATA / "visits"
@@ -128,7 +128,9 @@ class Desk:
         def emit(kind, **f):
             rec["events"].append({"type": kind, "t": round(time.time() - t0, 2), **f})
         try:
-            self.serve(rec["who"], data, product, emit, rec["id"])
+            result = self.serve(rec["who"], data, product, emit, rec["id"])
+            if self.box and result["defects"]:
+                self.file(rec, result, product, emit)
         except Exception as e:
             traceback.print_exc()
             emit("trouble", text=f"The visit stopped early ({type(e).__name__}). Nothing was recorded as a defect.")
@@ -144,6 +146,18 @@ class Desk:
             finally:
                 self.room_lock.release()
                 self.lock.release()
+
+    def file(self, rec, result, product, emit):
+        """Puts the slip and the repaired copy in the owner's Box. The visit counts even if Box is down."""
+        try:
+            out = self.box.path("Returns Desk", "Visits")
+            name = f"{time.strftime('%Y-%m-%d %H%M', time.gmtime(rec['started']))} {CUSTOMERS[rec['who']]['name']} {rec['id'][:4]}"
+            self.box.upload(out, f"{name} - return slip.md", slip_text(product, result).encode())
+            if result["fixed_file"]:
+                self.box.upload(out, f"{name} - repaired.xlsx", result["fixed_file"])
+            emit("box", folder="Returns Desk/Visits", name=name, fixed=bool(result["fixed_file"]))
+        except Exception as e:
+            print("box:", e, file=sys.stderr)
 
     def serve(self, who, data, product, emit, vid):
         """One customer, plus memory before and after. Shared by the page and the owner's inbox."""
@@ -200,7 +214,7 @@ def build():
     else:
         room = DevRoom()
     llm = services.find(os.environ.get("MODEL_CONNECTOR", "ollama"))
-    pine, dg = services.find("pinecone"), services.find("deepgram")
+    pine, dg, box = services.find("pinecone"), services.find("deepgram"), services.find("box")
     name = os.environ.get("MODEL_NAME")
     memory = services.Memory(pine) if pine else None
     if memory:
@@ -210,7 +224,8 @@ def build():
             print("memory is off:", e, file=sys.stderr)
             memory = None
     return Desk(room, Brain(llm, name, os.environ.get("MODEL_PATH", "/v1/chat/completions")) if llm and name else None,
-                memory, services.Voice(dg, DATA / "voice") if dg else None)
+                memory, services.Voice(dg, DATA / "voice") if dg else None,
+                services.Box(box) if box else None)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -247,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {
                 "customers": [{"id": k, "name": c["name"], "tag": c["tag"]} for k, c in CUSTOMERS.items()],
                 "view": d.first_view, "on_fly": isinstance(d.room, SpriteRoom),
-                "past": d.past(), "voice": bool(d.voice),
+                "past": d.past(), "voice": bool(d.voice), "box": bool(d.box),
                 "live": d.running(),
                 "model": d.model.model if d.model else None})
         if path == "/sample.xlsx":

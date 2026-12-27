@@ -16,7 +16,15 @@ class Page(unittest.TestCase):
     def test_a_visit_through_the_front_door(self):
         with tempfile.TemporaryDirectory() as tmp:
             app.DATA, room = Path(tmp), DevRoom()
-            app.Handler.desk = app.Desk(room)
+            filed = {}
+
+            class FakeBox:
+                def path(self, *names):
+                    return "/".join(names)
+
+                def upload(self, folder, name, data):
+                    filed[f"{folder}/{name.split(' - ')[1]}"] = data
+            app.Handler.desk = app.Desk(room, box=FakeBox())
             srv = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             base = f"http://127.0.0.1:{srv.server_address[1]}"
@@ -32,8 +40,10 @@ class Page(unittest.TestCase):
                     time.sleep(0.25)
                 kinds = [e["type"] for e in rec["events"]]
                 self.assertIn("repair", kinds)
-                self.assertEqual(kinds[-1], "file")
-                self.assertTrue(request("GET", base + rec["events"][-1]["href"], raw=True).startswith(b"PK"))
+                self.assertEqual(kinds[-2:], ["file", "box"])
+                self.assertIn(b"left out of the totals", filed["Returns Desk/Visits/return slip.md"])
+                self.assertTrue(filed["Returns Desk/Visits/repaired.xlsx"].startswith(b"PK"))
+                self.assertTrue(request("GET", base + rec["events"][-2]["href"], raw=True).startswith(b"PK"))
                 time.sleep(0.2)
                 self.assertEqual(request("GET", base + "/api/desk")["past"][0]["slips"], 1)
                 for bad in ("/api/visits/../../x", "/data/today.json", "/api/visits/000000000000"):

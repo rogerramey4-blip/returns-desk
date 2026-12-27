@@ -31,7 +31,16 @@ class Box:
     """Reads products from an Inbox folder and leaves results beside it. The connector cannot delete."""
 
     def __init__(self, base):
-        self.base = base
+        self.base, self.ids = base, {}
+
+    def path(self, *names):
+        """Folder id for a path such as ("Returns Desk", "Results"), made if missing and then remembered."""
+        if names not in self.ids:
+            at = "0"
+            for n in names:
+                at = self.folder(at, n)
+            self.ids[names] = at
+        return self.ids[names]
 
     def items(self, folder="0"):
         return request("GET", f"{self.base}/2.0/folders/{folder}/items?fields=name,type,sha1&limit=1000")["entries"]
