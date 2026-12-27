@@ -11,9 +11,9 @@ When a customer breaks something, the desk:
 2. **Repairs a copy.** It locks formulas, limits number columns to numbers, and stretches totals over new rows.
 3. **Proves the repair.** The same moves are tried on the repaired copy, a plain number has to be counted where words were refused, and every result on the original data must be unchanged. The original file is never touched.
 
-Built for Fly.io Hack-mas 2026.
+**[Send a customer in](https://returns-counter-cam5c.sprites.app)** (no sign-in needed). Built for Fly.io Hack-mas 2026.
 
-**Status, December 26, 2026:** both Sprites are running. `gemma4:31b` plays all four customers through the Ollama connector, at about 9,000 tokens a visit. A reset takes about 4 seconds. The Box, Pinecone and Deepgram code is written but has not yet been used against the live services.
+**Status, December 26, 2026:** both Sprites are running and the desk is open to the public. `gemma4:31b` plays all four customers through the Ollama connector, at about 9,000 tokens a visit. A reset takes about 4 seconds. The Box, Pinecone and Deepgram code is written but has not yet been used against the live services.
 
 ## Why it needs Sprites
 
