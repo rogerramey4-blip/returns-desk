@@ -2,6 +2,7 @@
 # Sets up both Sprites from this folder, using your `fly auth login`. Works in Git Bash, macOS and Linux.
 #   bash deploy/up.sh room      the fitting room, with a timed reset test
 #   bash deploy/up.sh update    send changed code to the counter
+#   bash deploy/up.sh worker    send a changed room/worker.py and make a new clean checkpoint
 #   bash deploy/up.sh counter   the public counter (add connectors first; MODEL_NAME=... is optional)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -40,6 +41,17 @@ room() {
   on $ROOM "if [ -e ~/left-behind ]; then echo 'NOT WIPED'; exit 1; else echo 'wiped: good'; fi"
 }
 
+worker() {
+  local was new; was=$(on $DESK '. ~/desk.env; printf %s "$ROOM_CHECKPOINT"'); new="clean-$(date +%m%d%H%M%S)"
+  wait_ready; echo   # a sleeping Sprite cannot be restored
+  "$FLY" sprites restore -o "$ORG" -s $ROOM --yes "$was"; wait_ready; echo
+  "$FLY" sprites file push -o "$ORG" -s $ROOM room/worker.py /home/sprite/room/worker.py
+  "$FLY" sprites services restart -o "$ORG" $ROOM fitting; wait_ready; echo
+  on $ROOM "if curl -sS -m 5 https://example.org >/dev/null 2>&1; then echo 'STILL ONLINE'; exit 1; else echo 'no way out: good'; fi"
+  api -s $ROOM /checkpoint -X POST -H "Content-Type: application/json" -d "{\"id\":\"$new\",\"comment\":\"before any customer\"}"; echo
+  on $DESK "sed -i 's/ROOM_CHECKPOINT=[^ ]*/ROOM_CHECKPOINT=$new/' ~/desk.env; grep -o 'ROOM_CHECKPOINT=.*' ~/desk.env"
+}
+
 # A restore also puts back services and automations, so the API wants those two actions as well.
 reset_token() {
   api /v1/tokens -X POST -H "Content-Type: application/json" \
@@ -74,6 +86,6 @@ EOF"
   echo "Private for now. To open it to everyone: fly sprites config update -o $ORG $DESK --url-auth public"
 }
 
-case "${1:-}" in room) room ;; counter) counter ;;
+case "${1:-}" in room) room ;; worker) worker ;; counter) counter ;;
   token) reset_token; "$FLY" sprites services restart -o "$ORG" $DESK http ;;
-  update) send_code; "$FLY" sprites services restart -o "$ORG" $DESK http ;; *) echo "usage: bash deploy/up.sh room|counter|update|token"; exit 2 ;; esac
+  update) send_code; "$FLY" sprites services restart -o "$ORG" $DESK http ;; *) echo "usage: bash deploy/up.sh room|worker|counter|update|token"; exit 2 ;; esac

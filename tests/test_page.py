@@ -40,8 +40,22 @@ class Page(unittest.TestCase):
                     with self.assertRaises(HTTPError):
                         request("GET", base + bad)
                 app.VISITS_A_DAY = 1
-                with self.assertRaises(HTTPError):
+                with self.assertRaises(HTTPError) as full:
                     request("POST", base + "/api/send/dex")
+                self.assertIsNone(json.loads(full.exception.body)["live"])
+                app.VISITS_A_DAY, app.VISITS_AN_HOUR = 300, 2
+                (Path(tmp) / "today.json").write_text("")  # a damaged count must not close the desk
+                desk = app.Handler.desk
+                desk.pace("a"), desk.pace("a"), desk.pace("b")
+                with self.assertRaises(app.Busy):
+                    desk.pace("a")
+                desk.visits = Path(tmp) / "gone"  # a visit that cannot be saved must still free the room
+                desk.start("ines")
+                for _ in range(120):
+                    if not desk.lock.locked():
+                        break
+                    time.sleep(0.25)
+                self.assertFalse(desk.lock.locked())
             finally:
                 srv.shutdown()
                 srv.server_close()

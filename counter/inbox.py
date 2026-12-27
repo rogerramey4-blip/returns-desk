@@ -8,7 +8,7 @@ import sys
 import uuid
 from pathlib import Path
 
-from .app import DATA, build
+from .app import DATA, RoomLock, build
 from .customers import CUSTOMERS
 from .desk import slip_text
 from .room import DevRoom
@@ -19,7 +19,9 @@ def inspect(desk, data, product):
     """All customers in turn, each one meeting the copy the last one left repaired."""
     slips, current = [], data
     for who in CUSTOMERS:
-        r = desk.serve(who, current, product, lambda *a, **k: None, uuid.uuid4().hex[:12])
+        vid = uuid.uuid4().hex[:12]
+        r = desk.serve(who, current, product, lambda *a, **k: None, vid)
+        (desk.visits / f"{vid}.xlsx").unlink(missing_ok=True)  # the public page keeps no private workbook
         slips.append(slip_text(product, r))
         current = r["fixed_file"] or current
         print(f"  {CUSTOMERS[who]['name']}: {len(r['defects'])} proven")
@@ -27,7 +29,14 @@ def inspect(desk, data, product):
 
 
 def main():
+    base = None if len(sys.argv) > 1 else find("box")
+    if len(sys.argv) < 2 and not base:
+        sys.exit("No Box connector is available to this Sprite.")
+    DATA.mkdir(parents=True, exist_ok=True)
+    lock = RoomLock(DATA / "room.lock")
+    lock.acquire(wait=True)  # never while a visitor's customer is in the room
     desk = build()
+    desk.memory = None  # faults in private workbooks must not turn up on the public page
     try:
         if len(sys.argv) > 1:
             f = Path(sys.argv[1])
@@ -36,9 +45,6 @@ def main():
             if fixed:
                 f.with_name(f.stem + " - repaired.xlsx").write_bytes(fixed)
             return
-        base = find("box")
-        if not base:
-            sys.exit("No Box connector is available to this Sprite.")
         box = Box(base)
         top = box.folder("0", "Returns Desk")
         inbox, out = box.folder(top, "Inbox"), box.folder(top, "Results")
@@ -59,6 +65,7 @@ def main():
     finally:
         if isinstance(desk.room, DevRoom):
             desk.room.stop()
+        lock.release()
 
 
 if __name__ == "__main__":

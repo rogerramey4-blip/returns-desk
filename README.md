@@ -8,8 +8,8 @@ Pearl types "about 12" where a number goes, Gus types over totals he disagrees w
 When a customer breaks something, the desk:
 
 1. **Proves it.** It wipes the computer, opens a fresh copy and repeats the fewest moves that cause the fault. If it doesn't happen again, it is dropped.
-2. **Repairs a copy.** It locks formulas, limits number columns to numbers, or stretches totals over new rows.
-3. **Proves the repair.** The same moves are tried on the repaired copy, and every result on the original data must be unchanged. The original file is never touched.
+2. **Repairs a copy.** It locks formulas, limits number columns to numbers, and stretches totals over new rows.
+3. **Proves the repair.** The same moves are tried on the repaired copy, a plain number has to be counted where words were refused, and every result on the original data must be unchanged. The original file is never touched.
 
 Built for Fly.io Hack-mas 2026.
 
@@ -19,10 +19,10 @@ Built for Fly.io Hack-mas 2026.
 
 | Piece | What it does here |
 |---|---|
-| Checkpoint and restore | The fitting room returns to a clean checkpoint before each customer and before faults are checked, so "it happened again on a clean computer" is literally true |
+| Checkpoint and restore | The fitting room returns to a clean checkpoint before each customer and before faults are checked, so nothing one customer did can affect the next, or the checks |
 | Egress policy | The Sprite that opens workbooks has no way out to the internet |
 | Internal service grant | Only the counter can reach the fitting room |
-| Scoped token | The counter's one Fly token works on that one Sprite only. It can reset it, but not run commands in it, read it or delete it |
+| Scoped token | The counter's one Fly token works on that one Sprite only. Direct exec and read are refused. Resetting also requires permission to manage services, so whoever held the token could take over the fitting room, which has no keys and no internet |
 | Connectors | Box, Pinecone, Deepgram and the model are called through the gateway. Their keys are on neither Sprite |
 
 ```
@@ -43,7 +43,7 @@ A language model plays the customer. It can say a sentence and touch one cell, a
 - a new row was left out of the totals
 - typing destroyed a formula
 
-With no model connected, if the model fails at the start, or once the daily allowance is used, customers follow a short script. The page says which one you are watching.
+With no model connected, if the model fails at the start, or once the daily allowance is used, customers follow a short script. The page says which one you are watching. Each visitor can send in 15 customers an hour; the whole desk takes 300 a day, 40 of them played by the model.
 
 ## Try it on your own computer
 

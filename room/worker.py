@@ -281,8 +281,10 @@ class Room:
         if text.startswith(("=", "+", "@")):
             raise Refused("Customers may not type formulas.")
         sheet, c, r, cell = self.locate(ref)
+        if r >= 1000:
+            raise Refused(f"{ref!r} is far below the table.")
         fact = {"cell": self.ref(sheet, c, r), "label": self.label(sheet, c, r), "typed": text,
-                "was_formula": cell.Type == FORMULA, "was_shown": cell.String,
+                "was": kind(cell), "was_formula": cell.Type == FORMULA, "was_shown": cell.String,
                 "above": self.above(sheet, c, r)}
         fact["column_feeds"] = self.column_feeds(sheet, c, r, -1)
         fact["column_feeds_below"] = self.column_feeds(sheet, c, r, 1)
@@ -339,7 +341,11 @@ class Room:
             elif d["kind"] == "formula_lost":
                 protect, note = True, "Locked every formula cell. Cells you type in stay open."
             elif d["kind"] == "ignored_text" or (d["kind"] == "error_spread" and d["typed"]):
-                note = self.numbers_only(sheet, c, r)
+                # Words in a brand new row hide a second fault: a real number there would not be counted either.
+                new_row = (r and not self.dependents(cell) and cell.Type == EMPTY
+                           and sheet.getCellByPosition(c, r - 1).Type == VALUE)
+                longer = self.extend_table(sheet, c, r) if new_row else None
+                note = " ".join(filter(None, [self.numbers_only(sheet, c, r), longer]))
             elif d["kind"] == "error_spread":
                 note = self.guard_errors(d)
             else:

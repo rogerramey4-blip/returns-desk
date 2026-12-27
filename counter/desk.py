@@ -111,6 +111,12 @@ def visit(room, data, who, emit, model=None, gossip=()):
             for cell, text in p["steps"]:
                 fact = room.act(cell, text)
             again = judge(fact) if not fact.get("error") else p["defect"]
+            if not again and p["defect"]["kind"] in ("ignored_text", "error_spread") and p["steps"][-1][1]:
+                # Refusing words is half the repair. A plain number in the same cell has to be counted.
+                plain = room.act(p["steps"][-1][0], "3")
+                if plain.get("error") or plain["refused"] or judge(plain):
+                    again = p["defect"]
+                    note["note"] += " A plain number there is still not counted, so this needs a person."
             if not fact.get("error"):
                 retry = {"cell": fact["cell"], "typed": p["steps"][-1][1], "refused": fact["refused"],
                          "shown": fact.get("shown", fact["was_shown"]),

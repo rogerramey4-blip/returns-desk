@@ -46,8 +46,9 @@ class Room:
 class SpriteRoom(Room):
     """The real one: restores the fitting-room Sprite to its clean checkpoint.
 
-    `token` is a child token for that one Sprite. It can restore it and manage its services and
-    schedules (which a restore also replaces). It cannot run commands there or touch another Sprite.
+    `token` is a child token for that one Sprite. Fly requires it to hold `restore`,
+    `services` and `automations`. Direct exec and read are refused, but someone holding it could define a
+    service there, so treat it as control of the fitting room. It works on no other Sprite.
     """
 
     def __init__(self, url, sprite, checkpoint, token):

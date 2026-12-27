@@ -11,6 +11,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.5 var(--sans)}
 button{font:inherit;color:inherit;cursor:pointer}
+#room:focus{outline:none}
 :focus-visible{outline:3px solid var(--tag);outline-offset:3px}
 header{padding:30px 32px 22px;max-width:1360px;margin:auto;display:grid;grid-template-columns:auto 1fr;gap:8px 44px;align-items:end}
 h1{font-size:clamp(38px,5.4vw,74px);line-height:.92;letter-spacing:-.045em;font-weight:800;margin:0}
@@ -34,7 +35,7 @@ th{background:#eef4f1;color:var(--dim);font-weight:500;position:sticky;top:0;z-i
 td.long{max-width:0;overflow:visible}
 td.n{text-align:right;font-variant-numeric:tabular-nums}
 td.b{font-weight:700}
-td.row{background:#eef4f1;color:var(--dim);text-align:center;width:36px}
+td.row{background:#eef4f1;color:var(--dim);text-align:center;width:36px;position:sticky;left:0;z-index:1}
 td.here{outline:3px solid var(--tag);outline-offset:-2px;background:#fff3ee}
 td.moved{background:#fff0b8}
 td.err{background:#ffd9cc;color:#8f2206;font-weight:700}
@@ -80,7 +81,7 @@ td.err{background:#ffd9cc;color:#8f2206;font-weight:700}
 <main>
   <div class="queue" id="queue"></div>
   <p id="note" role="alert"></p>
-  <section class="room" aria-label="Fitting room">
+  <section class="room" id="room" tabindex="-1" aria-label="Fitting room">
     <div class="bar"><span id="file">Craft Fair Profit Tracker</span><button id="sound" hidden aria-pressed="false">Turn voices on</button><span id="clock"></span></div>
     <div class="grid" id="grid" tabindex="0" aria-label="Spreadsheet"></div>
     <div class="tabs" role="tablist" id="tabs"></div>
@@ -150,7 +151,7 @@ async function show(e,rec,i){
   else if(e.type=="say"){say(rec.who,e.text);await Promise.all([wait(1500),speak(rec.id,i)])}
   else if(e.type=="slip"){$("roll").querySelector(".empty")?.remove();$("roll").prepend(slip(e.id,e.defect));await wait(1100)}
   else if(e.type=="proof"){if(e.ok&&e.defect){const n=slip(e.id,e.defect);$("slip"+e.id).replaceWith(n)}
-    state(e.id,e.ok?`Happened again on a clean computer, in ${e.steps.length} step${e.steps.length>1?"s":""}`:"Did not happen twice. Dropped.",e.ok?"hot":"");await wait(1000)}
+    state(e.id,e.ok?`Happened again after the wipe, in ${e.steps.length} step${e.steps.length>1?"s":""}`:"Did not happen twice. Dropped.",e.ok?"hot":"");await wait(1000)}
   else if(e.type=="reopen"){view=structuredClone(e.view);tab=0;here=null;$("shutter").classList.remove("down");$("file").textContent="Craft Fair Profit Tracker, repaired copy";draw();say(rec.who,`${nameOf(rec.who)} gets the repaired copy and tries the same thing again.`);await wait(1700)}
   else if(e.type=="repair"){
     if(e.retry){const q=e.retry,[s,k]=at(q.cell);tab=s;here=q.cell;draw();
@@ -161,28 +162,34 @@ async function show(e,rec,i){
   else if(e.type=="file"){const a=el("a","","Download the repaired copy");a.href=e.href;$("end")?.append(a)}
 }
 async function watch(id){
-  const me=++playing;$("note").textContent="";$("roll").replaceChildren();$("file").textContent="Craft Fair Profit Tracker";let i=0,rec;
+  const me=++playing;$("note").textContent="";$("roll").replaceChildren();$("file").textContent="Craft Fair Profit Tracker";let i=0,misses=0,rec;
   shut("Getting the fitting room ready.");
   for(;;){
-    const r=await fetch("/api/visits/"+id);if(!r.ok)break;rec=await r.json();mark(rec.who);
+    try{const r=await fetch("/api/visits/"+id);if(r.status==404){if(me==playing)$("note").textContent="That visit was cut short. Please send someone in again.";break}
+      if(!r.ok)throw 0;rec=await r.json();misses=0}
+    catch{if(me!=playing)return;if(++misses>5)return fail();await wait(1000);continue}
+    if(me!=playing)return;mark(rec.who);
     while(i<rec.events.length){if(me!=playing)return;await show(rec.events[i],rec,i);i++}
     if(rec.done&&i>=rec.events.length)break;await wait(400)}
-  if(me!=playing)return;$("shutter").classList.remove("down");mark(null);load()}
+  if(me!=playing)return;$("shutter").classList.remove("down");mark(null);load().catch(()=>{})}
+function fail(){playing++;$("shutter").classList.remove("down");mark(null);$("note").textContent="The desk is not answering right now. Please try again in a minute."}
 function mark(w){document.querySelectorAll(".who").forEach(b=>{b.disabled=!!w;b.classList.toggle("in",b.dataset.w==w)});document.querySelectorAll(".past button").forEach(b=>b.disabled=!!w)}
 async function send(w){
-  mark(w);const r=await fetch("/api/send/"+w,{method:"POST"}),d=await r.json();
-  if(r.ok)return watch(d.id);if(d.live)await watch(d.live);else mark(null);$("note").textContent=d.error}
+  mark(w);$("room").focus({preventScroll:true});if(innerWidth<941)$("room").scrollIntoView({block:"start"});
+  try{const r=await fetch("/api/send/"+w,{method:"POST"}),d=await r.json();
+    if(r.ok)return await watch(d.id);if(d.live)await watch(d.live);else mark(null);$("note").textContent=d.error}
+  catch{fail()}}
 async function load(first){
   desk=await(await fetch("/api/desk")).json();
   if(first)$("queue").replaceChildren(...desk.customers.map(c=>{const b=el("button","who");b.dataset.w=c.id;const t=el("div");t.append(el("b","",`Send in ${c.name}`),el("span","",c.tag));b.append(face(c.id),t);b.onclick=()=>send(c.id);return b}));
-  $("past").replaceChildren(...desk.past.map(p=>{const l=el("li"),b=el("button");b.append(el("b","",nameOf(p.who)),el("span","",new Date(p.started*1000).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})),el("span","",p.slips?`${p.slips} proven`:"nothing to return"));b.onclick=()=>watch(p.id);l.append(b);return l}));
+  $("past").replaceChildren(...desk.past.map(p=>{const l=el("li"),b=el("button");b.append(el("b","",nameOf(p.who)),el("span","",new Date(p.started*1000).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})),el("span","",p.stopped?"stopped early":p.slips?`${p.slips} proven`:"nothing to return"));b.onclick=()=>watch(p.id);l.append(b);return l}));
   if(!desk.past.length)$("past").append(el("li","empty","Nobody has been in yet."));
   $("mind").textContent=desk.model?`Customers are played by ${desk.model} until the day's allowance runs out, then by a fixed script. Either way, only fixed rules decide what counts as a fault.`:"No language model is connected right now, so customers follow a fixed script. Only fixed rules decide what counts as a fault.";
-  $("where").textContent=desk.on_fly?"The spreadsheet runs in real LibreOffice on its own Fly Sprite. That Sprite has no keys and no internet, and it returns to a clean checkpoint before each customer and again before each fault is checked.":"Development copy: LibreOffice is running on this computer and restarts with an empty profile between customers. On Fly, it runs on its own Sprite and is restored from a checkpoint.";
+  $("where").textContent=desk.on_fly?"The spreadsheet runs in real LibreOffice on its own Fly Sprite. That Sprite has no keys and no internet, and it returns to a clean checkpoint before each customer and again before its faults are checked.":"Development copy: LibreOffice is running on this computer and restarts with an empty profile between customers. On Fly, it runs on its own Sprite and is restored from a checkpoint.";
   if(first&&desk.view&&!view){view=desk.view;draw()}
   $("sound").hidden=!desk.voice;if(first&&desk.live)watch(desk.live)}
 $("sound").onclick=()=>{voices=!voices;$("sound").textContent=voices?"Turn voices off":"Turn voices on";$("sound").setAttribute("aria-pressed",voices)};
-load(true);
+load(true).catch(fail);
 </script>
 </body>
 </html>

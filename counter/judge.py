@@ -32,8 +32,9 @@ def judge(fact):
         # the second half catches a bad entry whose damage was hidden by an earlier one;
         # replaying it alone on a fresh copy then shows exactly what it does
         kind, harmed = "error_spread", broke
-    elif fact["became"] == "text" and has_number(fact["typed"]) and fact["column_feeds"] + fact["column_feeds_below"] >= 2:
-        # the numbers above are used by formulas; this one reads as words, so it is skipped
+    elif (fact["became"] == "text" and has_number(fact["typed"]) and (fact["above"] == "number" or fact["was"] != "text")
+          and fact["column_feeds"] + fact["column_feeds_below"] >= 2):
+        # not a renamed heading: the numbers above are used by formulas; this one reads as words, so it is skipped
         kind, harmed = "ignored_text", moved
     elif (fact["became"] == "number" and fact["above"] == "number" and fact["column_feeds"] >= 2
           and not fact["dependents"] and not fact["changes"]):

@@ -79,6 +79,20 @@ class Visits(unittest.TestCase):
         self.assertEqual(next(e["mind"] for e in ev if e["type"] == "enter"), "script")
         self.assertEqual(len(r["defects"]), 1)
 
+    def test_words_in_a_new_row_get_both_repairs(self):
+        class Says:
+            tokens = 0
+            def play(self, *a):
+                yield "Sales!C4", "Qty 2026", "Tidier."
+                yield "Sales!C13", "about 3", "Three or so."
+                yield "Sales!C99999", "5", "Down here."
+        ev = []
+        r = visit(self.room, DATA, "pearl", lambda t, **k: ev.append({"type": t, **k}), Says())
+        self.assertEqual([(d["defect"]["cell"], d["repaired"]) for d in r["defects"]], [("Sales!C13", True)])
+        self.room.open(r["fixed_file"])
+        self.assertTrue(self.room.act("Sales!C13", "about 3")["refused"])
+        self.assertIn("Summary!B5", [c["cell"] for c in self.room.act("Sales!C13", "3")["changes"]])
+
     def test_wiping_replaces_the_whole_computer(self):
         self.room.open(DATA)
         old = self.room.boot()

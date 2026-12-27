@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from counter import brain, services
 from counter.judge import judge, regressions, same
 
-BASE = {"cell": "S!C6", "label": "Qty", "typed": "x", "was_formula": False, "was_shown": "3", "above": "number",
+BASE = {"cell": "S!C6", "label": "Qty", "typed": "x", "was": "number", "was_formula": False, "was_shown": "3", "above": "number",
         "column_feeds": 3, "column_feeds_below": 0, "refused": None, "shown": "x", "became": "number",
         "changes": [], "dependents": ["S!F6"], "dependents_in_error": False}
 BAD = {"cell": "S!F6", "label": "", "before": "1", "after": "#VALUE!", "error_before": False, "error_after": True}
@@ -31,6 +31,8 @@ class Judge(unittest.TestCase):
         self.assertEqual(self.kind(became="text", typed="about 12"), "ignored_text")
         self.assertEqual(self.kind(became="text", typed="a dozen"), "ignored_text")
         self.assertIsNone(self.kind(became="text", typed="none left"))
+        self.assertIsNone(self.kind(became="text", typed="Qty 2026", was="text", above="empty", column_feeds=0,
+                                    column_feeds_below=5))  # a renamed heading
         self.assertEqual(self.kind(dependents=[]), "uncounted_row")
         self.assertEqual(self.kind(became="text", typed="12ish", dependents_in_error=True), "error_spread")
 

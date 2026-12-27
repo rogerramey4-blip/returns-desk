@@ -3,6 +3,7 @@
 Visitors choose who goes in. They cannot upload files, type text or reach a connector.
 """
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -27,16 +28,43 @@ SAMPLE = ROOT / "samples" / "craft-fair-tracker.xlsx"
 MODEL_VISITS_A_DAY = int(os.environ.get("MODEL_VISITS_A_DAY", "40"))
 VISITS_A_DAY = int(os.environ.get("VISITS_A_DAY", "300"))
 KEEP = 60
+VISITS_AN_HOUR = int(os.environ.get("VISITS_AN_HOUR", "15"))  # per visitor
 
 
 class Busy(Exception):
     pass
 
 
+class RoomLock:
+    """One user of the fitting room at a time, across the page and the nightly inbox (separate processes)."""
+
+    def __init__(self, path):
+        self.path, self.f = path, None
+
+    def acquire(self, wait=False):
+        try:
+            import fcntl
+        except ImportError:  # Windows: each process has its own fitting room
+            return True
+        self.f = open(self.path, "w")
+        try:
+            fcntl.flock(self.f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+            return True
+        except BlockingIOError:
+            self.release()
+            return False
+
+    def release(self):
+        if self.f:
+            self.f.close()
+            self.f = None
+
+
 class Desk:
     def __init__(self, room, model=None, memory=None, voice=None):
         self.room, self.model, self.memory, self.voice = room, model, memory, voice
-        self.lock, self.live = threading.Lock(), {}
+        self.lock, self.live, self.seen = threading.Lock(), {}, {}
+        self.room_lock = RoomLock(DATA / "room.lock")
         self.visits = DATA / "visits"
         self.visits.mkdir(parents=True, exist_ok=True)
         self.first_view = None
@@ -49,19 +77,40 @@ class Desk:
         """Counts today's use. False when the day's allowance is gone."""
         f = DATA / "today.json"
         day = datetime.date.today().isoformat()
-        d = json.loads(f.read_text()) if f.exists() else {}
+        try:
+            d = json.loads(f.read_text())
+        except (OSError, ValueError):
+            d = {}
         if d.get("day") != day:
             d = {"day": day}
         if d.get(kind, 0) >= limit:
             return False
         d[kind] = d.get(kind, 0) + 1
-        f.write_text(json.dumps(d))
+        tmp = f.with_suffix(".new")
+        tmp.write_text(json.dumps(d))
+        tmp.replace(f)
         return True
 
-    def start(self, who):
+    def pace(self, visitor):
+        """A limit for each visitor, so one person cannot use up everyone's day. Kept in memory only."""
+        now, key = time.time(), hashlib.sha256(visitor.encode()).digest()[:8]
+        self.seen = {k: v for k, v in ((k, [t for t in v if now - t < 3600]) for k, v in self.seen.items()) if v}
+        if len(self.seen.get(key, [])) >= VISITS_AN_HOUR:
+            raise Busy("You have sent in a lot of customers this hour. Earlier visits are still here to watch.")
+        self.seen.setdefault(key, []).append(now)
+
+    def running(self):
+        live = self.live
+        return live["id"] if live and not live["done"] else None
+
+    def start(self, who, visitor=""):
         if not self.lock.acquire(blocking=False):
             raise Busy("Someone is already in the fitting room. Watch them, or wait a moment.")
         try:
+            if not self.room_lock.acquire():
+                raise Busy("The desk is checking the night's deliveries. Please try again in a few minutes.")
+            if visitor:
+                self.pace(visitor)
             if not self.spend("visits", VISITS_A_DAY):
                 raise Busy("The desk has closed for the day. Past visits are still here to watch.")
             vid = uuid.uuid4().hex[:12]
@@ -69,6 +118,7 @@ class Desk:
             threading.Thread(target=self.run, args=(self.live, SAMPLE.read_bytes(), SAMPLE.stem), daemon=True).start()
             return vid
         except BaseException:
+            self.room_lock.release()
             self.lock.release()
             raise
 
@@ -84,11 +134,16 @@ class Desk:
             emit("trouble", text=f"The visit stopped early ({type(e).__name__}). Nothing was recorded as a defect.")
         finally:
             rec["done"] = True
-            (self.visits / f"{rec['id']}.json").write_text(json.dumps(rec), encoding="utf8")
-            for old in sorted(self.visits.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP]:
-                old.unlink()
-                old.with_suffix(".xlsx").unlink(missing_ok=True)
-            self.lock.release()
+            try:
+                (self.visits / f"{rec['id']}.json").write_text(json.dumps(rec), encoding="utf8")
+                for old in sorted(self.visits.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP]:
+                    old.unlink()
+                    old.with_suffix(".xlsx").unlink(missing_ok=True)
+            except OSError as e:
+                print("saving the visit:", e, file=sys.stderr)
+            finally:
+                self.room_lock.release()
+                self.lock.release()
 
     def serve(self, who, data, product, emit, vid):
         """One customer, plus memory before and after. Shared by the page and the owner's inbox."""
@@ -125,10 +180,14 @@ class Desk:
     def past(self):
         out = []
         for f in sorted(self.visits.glob("*.json"), key=lambda p: -p.stat().st_mtime)[:12]:
-            d = json.loads(f.read_text(encoding="utf8"))
+            try:
+                d = json.loads(f.read_text(encoding="utf8"))
+            except (OSError, ValueError):  # half written, or just tidied away
+                continue
             ev = d["events"]
             out.append({"id": d["id"], "who": d["who"], "started": d["started"],
                         "slips": sum(e["type"] == "proof" and e["ok"] for e in ev),
+                        "stopped": any(e["type"] == "trouble" for e in ev),
                         "mind": next((e["mind"] for e in ev if e["type"] == "enter"), "script")})
         return out
 
@@ -156,6 +215,8 @@ def build():
 
 class Handler(BaseHTTPRequestHandler):
     desk = None
+    timeout = 15  # drops connections that never finish asking
+    server_version, sys_version = "ReturnsDesk", ""
 
     def log_message(self, *a):
         pass
@@ -170,20 +231,24 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in extra.items():
             self.send_header(k.replace("_", "-"), v)
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def do_HEAD(self):
+        self.do_GET()
 
     def do_GET(self):
         d, path = self.desk, self.path.split("?")[0]
         if path == "/":
             return self.reply(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8",
                               Content_Security_Policy="default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                              "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+                              "script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
         if path == "/api/desk":
             return self.reply(200, {
                 "customers": [{"id": k, "name": c["name"], "tag": c["tag"]} for k, c in CUSTOMERS.items()],
                 "view": d.first_view, "on_fly": isinstance(d.room, SpriteRoom),
                 "past": d.past(), "voice": bool(d.voice),
-                "live": d.live.get("id") if d.live and not d.live["done"] else None,
+                "live": d.running(),
                 "model": d.model.model if d.model else None})
         if path == "/sample.xlsx":
             return self.reply(200, SAMPLE.read_bytes(), "application/octet-stream",
@@ -215,9 +280,9 @@ class Handler(BaseHTTPRequestHandler):
         if not m or m[1] not in CUSTOMERS:
             return self.reply(404, {"error": "No such customer."})
         try:
-            self.reply(202, {"id": self.desk.start(m[1])})
+            self.reply(202, {"id": self.desk.start(m[1], self.headers.get("Fly-Client-IP", ""))})
         except Busy as e:
-            self.reply(409, {"error": str(e), "live": self.desk.live.get("id")})
+            self.reply(409, {"error": str(e), "live": self.desk.running()})
 
 
 def main():
