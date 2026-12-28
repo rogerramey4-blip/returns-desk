@@ -122,5 +122,21 @@ class Connectors(unittest.TestCase):
         self.assertIn(b"\x00\x01", Fake.calls[1][3])
 
 
+class Inbox(unittest.TestCase):
+    def test_a_brief_outage_is_retried_and_a_long_one_is_reported(self):
+        from counter.inbox import patiently
+        tries = []
+
+        def shaky():
+            tries.append(1)
+            if len(tries) < 3:
+                raise OSError("not yet")
+            return "in"
+        self.assertEqual(patiently(shaky, wait=0), "in")
+        self.assertEqual(len(tries), 3)
+        with self.assertRaises(OSError):
+            patiently(lambda: open("no/such/file"), tries=2, wait=0)
+
+
 if __name__ == "__main__":
     unittest.main()

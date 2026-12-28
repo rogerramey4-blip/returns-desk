@@ -5,6 +5,8 @@
 """
 import json
 import sys
+import time
+import traceback
 import uuid
 from pathlib import Path
 
@@ -13,6 +15,18 @@ from .customers import CUSTOMERS
 from .desk import slip_text
 from .room import DevRoom
 from .services import Box, find
+
+
+def patiently(step, tries=4, wait=20):
+    """Nobody is awake at 3:00 to press the button again, so a brief outage gets a few more chances."""
+    for left in range(tries - 1, -1, -1):
+        try:
+            return step()
+        except Exception as e:
+            if not left:
+                raise
+            print(f"{type(e).__name__}: {e}; trying again in {wait} s", file=sys.stderr)
+            time.sleep(wait)
 
 
 def inspect(desk, data, product):
@@ -35,7 +49,7 @@ def main():
     DATA.mkdir(parents=True, exist_ok=True)
     lock = RoomLock(DATA / "room.lock")
     lock.acquire(wait=True)  # never while a visitor's customer is in the room
-    desk = build()
+    desk = patiently(build)
     desk.memory = None  # faults in private workbooks must not turn up on the public page
     try:
         if len(sys.argv) > 1:
@@ -46,10 +60,11 @@ def main():
                 f.with_name(f.stem + " - repaired.xlsx").write_bytes(fixed)
             return
         box = Box(base)
-        inbox, out = box.path("Returns Desk", "Inbox"), box.path("Returns Desk", "Results")
+        out, files = patiently(lambda: (box.path("Returns Desk", "Results"),
+                                        box.items(box.path("Returns Desk", "Inbox"))))
         seen_file = DATA / "seen.json"
         seen = json.loads(seen_file.read_text()) if seen_file.exists() else []
-        for e in box.items(inbox):
+        for e in files:
             if e["type"] != "file" or not e["name"].lower().endswith(".xlsx") or e["sha1"] in seen:
                 continue
             stem = e["name"][:-5]
@@ -68,4 +83,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:  # an automation keeps only the exit code, so leave the reason where it can be read
+        (DATA / "inbox-error.txt").write_text(time.strftime("%F %T %Z\n") + traceback.format_exc(), encoding="utf8")
+        raise
